@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Exercise 4, 5, 6 & 7 – Attendance Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #e0e1e9; margin:0; padding:20px; }
+.container { max-width: 1200px; margin:auto; background:white; border-radius:12px; box-shadow:0 4px 20px rgba(172,183,243,0.1); overflow:hidden; padding-bottom:30px; }
+header { background:#b74264; color:white; padding:20px; text-align:center; }
+header h1 { margin:0; font-size:1.8em; }
+.info { padding:15px 20px; background:#ddfdfe; font-size:0.95em; color:#2f1723; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { background:#ffc8db; color:white; padding:12px 8px; text-align:center; font-weight:600; }
+td { padding:10px; text-align:center; border-bottom:1px solid #eee; }
+.btn { width:34px; height:34px; border:2px solid #bdc3c7; border-radius:8px; background:#fff; font-size:20px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; user-select:none; transition:all 0.2s; }
+.btn:hover { transform:scale(1.08); }
+.present { background:#baa7b1 !important; color:white; border-color:#baa7b1; }
+.participate { background:#ff669a !important; color:white; border-color:#ff669a; }
+.row-green { background:#ffe5f2 !important; }
+.row-yellow { background:#fff0f7 !important; }
+.row-red { background:#baa7b1 !important; }
+.calc-btn, .highlight-btn, .sort-btn { display:block; margin:15px auto; padding:14px 40px; font-size:1.1em; font-weight:bold; background:#b74264; color:white; border:none; border-radius:8px; cursor:pointer; box-shadow:0 4px 10px rgba(183,66,100,0.3); }
+.calc-btn:hover, .highlight-btn:hover, .sort-btn:hover { background:#a03858; transform:translateY(-2px); }
+.msg { font-style:italic; color:#555; }
+form { margin:20px; background:#f9f9fc; padding:20px; border-radius:10px; }
+label { display:block; margin:10px 0 4px; font-weight:600; }
+input { width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; }
+.error { color:red; font-size:13px; margin-top:3px; }
+.success { color:green; text-align:center; font-weight:bold; margin-top:10px; }
+#reportSection { margin:30px auto; text-align:center; max-width:600px; }
+#reportSection h3 { color:#b74264; }
+#reportSummary p { margin:5px 0; }
+canvas { margin-top:20px; }
+#searchContainer { text-align:center; margin:20px; }
+#searchContainer input { width:250px; padding:8px; border-radius:6px; border:1px solid #ccc; }
+#sortMessage { text-align:center; margin-top:10px; font-weight:bold; color:#b74264; }
+</style>
+</head>
+<body>
+
+<div class="container">
+<header>
+    <h1>Exercise 4, 5, 6 & 7 – Attendance Tracker</h1>
+</header>
+
+<div class="info">
+CLICK TO CHECK <strong>attendance</strong> and <strong>participation</strong>.<br>
+Then CLICK <strong>"Calculate Results"</strong> or ADD a new student below.
+</div>
+
+<form id="addStudentForm">
+    <h3>Add Student</h3>
+    <label for="studentId">Student ID:</label>
+    <input type="text" id="studentId">
+    <div id="studentIdError" class="error"></div>
+
+    <label for="lastName">Last Name:</label>
+    <input type="text" id="lastName">
+    <div id="lastNameError" class="error"></div>
+
+    <label for="firstName">First Name:</label>
+    <input type="text" id="firstName">
+    <div id="firstNameError" class="error"></div>
+
+    <label for="email">Email:</label>
+    <input type="text" id="email">
+    <div id="emailError" class="error"></div>
+
+    <button type="submit" class="calc-btn">Submit</button>
+    <div id="successMessage" class="success" style="display:none;">
+        ✅ Student added successfully!
+    </div>
+</form>
+
+<!-- Exercise 7: Search Input -->
+<div id="searchContainer">
+    <label for="searchName">Search by Name:</label>
+    <input type="text" id="searchName" placeholder="Type last or first name...">
+</div>
+
+<table id="table">
+    <thead>
+        <tr>
+            <th>Last Name</th>
+            <th>First Name</th>
+            <th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>S6</th>
+            <th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>P5</th><th>P6</th>
+            <th>Presence</th>
+            <th>Participation</th>
+            <th>Message</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<button class="calc-btn" onclick="calculate()">Calculate Results</button>
+<button class="calc-btn" onclick="showReport()">Show Report</button>
+<button class="highlight-btn" id="highlightExcellent">Highlight Excellent Students</button>
+<button class="highlight-btn" id="resetColors">Reset Colors</button>
+<button class="sort-btn" id="sortAbsences">Sort by Absences (Ascending)</button>
+<button class="sort-btn" id="sortParticipation">Sort by Participation (Descending)</button>
+<div id="sortMessage"></div>
+
+<section id="reportSection" style="display:none;">
+    <h3>Attendance Summary</h3>
+    <div id="reportSummary"></div>
+    <canvas id="attendanceChart" width="400" height="200"></canvas>
+</section>
+</div>
+
+<script>
+// --- Core functions ---
+function toggle(btn){
+    const type = btn.dataset.type;
+    if(type==='s'){ btn.classList.toggle('present'); btn.innerHTML = btn.classList.contains('present')?'✓':''; }
+    else if(type==='p'){ btn.classList.toggle('participate'); btn.innerHTML = btn.classList.contains('participate')?'✓':''; }
+}
+
+function attachButtonListeners(){
+    document.querySelectorAll('.btn').forEach(btn=>{ btn.onclick=()=>toggle(btn); });
+}
+
+function calculate(){
+    $('#table tbody tr').each(function(){
+        let presences=0, participation=0;
+        $(this).find('td:lt(8)').each(function(){ if($(this).find('button').hasClass('present')) presences++; });
+        $(this).find('td:lt(14)').slice(8).each(function(){ if($(this).find('button').hasClass('participate')) participation++; });
+        $(this).find('td:eq(14)').text(presences);
+        $(this).find('td:eq(15)').text(participation);
+
+        $(this).removeClass('row-green row-yellow row-red');
+        if(presences>=4) $(this).addClass('row-green');
+        else if(presences>=2) $(this).addClass('row-yellow');
+        else $(this).addClass('row-red');
+
+        let msg='';
+        if(presences<2) msg='Excluded – too many absences';
+        else if(presences<4) msg='Warning – attendance low';
+        else msg='Good attendance';
+        if(presences>=4 && participation>=5) msg+=' – Excellent participation';
+        $(this).find('td:eq(16)').text(msg);
+    });
+}
+
+// --- Form Validation & Add Student ---
+function validateForm(){
+    let valid=true;
+    const id=$('#studentId').val().trim(), ln=$('#lastName').val().trim(), fn=$('#firstName').val().trim(), email=$('#email').val().trim();
+    $('.error').text('');
+    if(id==='' || !/^[0-9]+$/.test(id)){ $('#studentIdError').text('Please enter a valid numeric Student ID.'); valid=false; }
+    if(ln==='' || !/^[A-Za-z]+$/.test(ln)){ $('#lastNameError').text('Last Name must contain only letters.'); valid=false; }
+    if(fn==='' || !/^[A-Za-z]+$/.test(fn)){ $('#firstNameError').text('First Name must contain only letters.'); valid=false; }
+    if(email==='' || !/^[^@]+@[^@]+\.[a-z]{2,}$/.test(email)){ $('#emailError').text('Enter a valid email address.'); valid=false; }
+    return valid;
+}
+
+$('#addStudentForm').submit(function(e){
+    e.preventDefault();
+    if(!validateForm()){ $('#successMessage').hide(); return; }
+    const ln=$('#lastName').val().trim(), fn=$('#firstName').val().trim();
+    const row=$('<tr></tr>');
+    let html=`<td>${ln.toUpperCase()}</td><td>${fn.toUpperCase()}</td>`;
+    for(let i=0;i<6;i++) html+=`<td><button class="btn" data-type="s"></button></td>`;
+    for(let i=0;i<6;i++) html+=`<td><button class="btn" data-type="p"></button></td>`;
+    html+=`<td></td><td></td><td class="msg"></td>`;
+    row.html(html); $('#table tbody').append(row); attachButtonListeners();
+    $('#successMessage').show().delay(2000).fadeOut(); this.reset();
+});
+
+// --- Show Report ---
+function showReport(){
+    let total=0, totalPresent=0, totalParticipate=0;
+    $('#table tbody tr').each(function(){
+        total++;
+        totalPresent+=parseInt($(this).find('td:eq(14)').text())||0;
+        totalParticipate+=parseInt($(this).find('td:eq(15)').text())||0;
+    });
+    $('#reportSection').show();
+    $('#reportSummary').html(`<p><strong>Total Students:</strong>${total}</p><p><strong>Total Presence:</strong>${totalPresent}</p><p><strong>Total Participation:</strong>${totalParticipate}</p>`);
+    const ctx=document.getElementById('attendanceChart').getContext('2d');
+    new Chart(ctx,{ type:'bar', data:{ labels:['Students','Presence','Participation'], datasets:[{ label:'Attendance Summary', data:[total,totalPresent,totalParticipate], backgroundColor:['#b74264','#ff669a','#ffc8db'] }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true } } } });
+}
+
+// --- Exercise 6: Highlight & Reset ---
+$('#highlightExcellent').click(function(){
+    $('#table tbody tr').each(function(){
+        let absences=0;
+        $(this).find('td:lt(8)').each(function(){ if(!$(this).find('button').hasClass('present')) absences++; });
+        if(absences<3) $(this).animate({backgroundColor:'#a0e7a0'},500).animate({backgroundColor:''},500).animate({backgroundColor:'#a0e7a0'},500);
+    });
+});
+$('#resetColors').click(function(){ $('#table tbody tr').css('background-color',''); });
+
+// --- Exercise 7: Search ---
+$('#searchName').on('input', function(){
+    const val=$(this).val().toLowerCase();
+    $('#table tbody tr').filter(function(){
+        const ln=$(this).find('td:eq(0)').text().toLowerCase();
+        const fn=$(this).find('td:eq(1)').text().toLowerCase();
+        $(this).toggle(ln.includes(val) || fn.includes(val));
+    });
+});
+
+// --- Exercise 7: Sort ---
+function sortTable(compareFunc, msg){
+    const rows=$('#table tbody tr').get();
+    rows.sort(compareFunc);
+    $.each(rows,function(idx,row){ $('#table tbody').append(row); });
+    $('#sortMessage').text(msg);
+}
+
+$('#sortAbsences').click(function(){
+    sortTable(function(a,b){
+        return parseInt($(a).find('td:eq(14)').text()||0)-parseInt($(b).find('td:eq(14)').text()||0);
+    },'Currently sorted by absences (ascending)');
+});
+
+$('#sortParticipation').click(function(){
+    sortTable(function(a,b){
+        return parseInt($(b).find('td:eq(15)').text()||0)-parseInt($(a).find('td:eq(15)').text()||0);
+    },'Currently sorted by participation (descending)');
+});
+
+// --- jQuery Row Hover & Click Info ---
+$(document).ready(function(){
+    $('#table tbody').on('mouseenter','tr',function(){ $(this).css('background-color','#fce4ec'); })
+                     .on('mouseleave','tr',function(){ $(this).css('background-color',''); });
+    $('#table tbody').on('click','tr',function(){
+        const last=$(this).find('td:eq(0)').text(), first=$(this).find('td:eq(1)').text();
+        let absences=0;
+        $(this).find('td:lt(8)').each(function(){ if(!$(this).find('button').hasClass('present')) absences++; });
+        alert(`Student: ${first} ${last}\nNumber of absences: ${absences}`);
+    });
+});
+
+attachButtonListeners();
+</script>
+</body>
+</html>
